@@ -1,0 +1,94 @@
+<resources>
+    <string name="app_name">IssueSpin</string>
+    <string name="app_tagline">GRAND COMICS DATABASE · RANDOM ISSUE PULLER</string>
+
+    <!-- Navigation -->
+    <string name="nav_discover">Spin</string>
+    <string name="nav_history">Pulls</string>
+    <string name="nav_settings">Tuning</string>
+
+    <!-- Discover Screen -->
+    <string name="discover_hero_title">Pull Any Random Comic</string>
+    <string name="discover_hero_subtitle_issues">Spins across all %1$s+ Grand Comics Database issues on comics.org—no API key needed—and returns a live comic with issue number and date.</string>
+    <string name="discover_hero_subtitle_series">Picks a random series from 1 to %1$s on comics.org, skips empty IDs up to %2$d tries, and reveals a live comic issue and date.</string>
+    <string name="discover_roll_button">Roll Random Comic</string>
+    <string name="discover_roll_another">Roll Another Issue</string>
+    <string name="discover_stop_button">Stop Search</string>
+    <string name="discover_scanning_title">Searching GCD Archive…</string>
+    <string name="discover_scanning_attempt">Attempt %1$d of %2$d</string>
+    <string name="discover_scanning_issue">Issue #%1$s</string>
+    <string name="discover_scanning_series">Series #%1$s</string>
+    <string name="discover_scanning_skipped">%1$d empty or missing skipped</string>
+    <string name="discover_empty_result_title">No Active Issue Found</string>
+    <string name="discover_empty_result_body">Checked %1$d random IDs without hitting an active comic. Tap below to roll again.</string>
+    <string name="discover_error_title">Could Not Reach comics.org</string>
+    <string name="discover_rate_limit_title">Slow Down for the Archive</string>
+    <string name="discover_try_again">Try Again</string>
+    <string name="discover_hero_image_desc">Vintage comic book archive stack with brass compass and index tabs</string>
+    <string name="status_gcd_live">GCD LIVE</string>
+    <string name="visit_comics_org">Visit comics.org</string>
+
+    <!-- Issue Card -->
+    <string name="issue_label_date">DATE</string>
+    <string name="issue_label_publisher">PUBLISHER</string>
+    <string name="issue_label_series_id">SERIES ID</string>
+    <string name="issue_label_issue_id">ISSUE ID</string>
+    <string name="issue_label_price">COVER PRICE</string>
+    <string name="issue_label_pages">PAGES</string>
+    <string name="issue_label_year_span">RUN</string>
+    <string name="issue_label_active_issues">SERIES ISSUES</string>
+    <string name="issue_label_format">FORMAT</string>
+    <string name="issue_label_barcode">BARCODE</string>
+    <string name="issue_label_isbn">ISBN</string>
+    <string name="issue_label_country">COUNTRY</string>
+    <string name="issue_label_language">LANGUAGE</string>
+    <string name="issue_label_variant">VARIANT</string>
+    <string name="issue_label_found_in">Found in %1$d %2$s</string>
+    <string name="issue_try_singular">try</string>
+    <string name="issue_try_plural">tries</string>
+    <string name="issue_stories_header">Inside This Issue (%1$d)</string>
+    <string name="issue_action_open_web">Open on comics.org</string>
+    <string name="issue_action_copy">Copy</string>
+    <string name="issue_action_share">Share</string>
+    <string name="issue_copied_snackbar">Issue citation copied to clipboard</string>
+    <string name="issue_cover_desc">Comic book cover for %1$s issue %2$s</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Session Pulls</string>
+    <string name="history_subtitle">Issues pulled during this session</string>
+    <string name="history_clear_button">Clear</string>
+    <string name="history_empty_title">Your Longbox Is Empty</string>
+    <string name="history_empty_body">Head to Spin and pull your first random comic from the Grand Comics Database. Every find appears here.</string>
+    <string name="history_go_spin">Start Spinning</string>
+    <string name="history_stat_pulls">PULLS</string>
+    <string name="history_stat_publishers">PUBLISHERS</string>
+    <string name="history_stat_avg_tries">AVG TRIES</string>
+    <string name="history_back_desc">Back to list</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Roll Tuning</string>
+    <string name="settings_subtitle">Customize how comics are pulled from comics.org</string>
+    <string name="settings_source_card_title">Public GCD Access</string>
+    <string name="settings_source_status">No API Key</string>
+    <string name="settings_source_catalog_label">Catalog Coverage</string>
+    <string name="settings_source_catalog_value">2.1M+ issues · 212k+ series</string>
+    <string name="settings_source_endpoint_label">Source</string>
+    <string name="settings_source_hint">Connects directly to public Grand Comics Database pages and JSON endpoints—no API key or login required.</string>
+    <string name="settings_mode_title">Random Roll Mode</string>
+    <string name="settings_mode_all_issues">All Issues</string>
+    <string name="settings_mode_random_series">Random Series</string>
+    <string name="settings_mode_all_issues_desc">Every comic issue across the entire GCD archive has an equal chance.</string>
+    <string name="settings_mode_random_series_desc">Picks a random series first, then a random issue inside that series.</string>
+    <string name="settings_max_issue_title">Max Issue ID</string>
+    <string name="settings_max_issue_desc">Upper bound for direct issue lookup across the full GCD catalog.</string>
+    <string name="settings_max_series_title">Max Series ID</string>
+    <string name="settings_max_series_desc">Upper bound for random series lookup (empty IDs are skipped).</string>
+    <string name="settings_max_attempts_title">Max Retry Attempts</string>
+    <string name="settings_max_attempts_desc">How many random IDs to check before stopping a spin.</string>
+    <string name="settings_cooldown_title">Polite Cooldown Delay</string>
+    <string name="settings_cooldown_desc">Wait between rolls so comics.org stays responsive.</string>
+    <string name="settings_reset_defaults">Reset to Full-Catalog Defaults</string>
+    <string name="settings_reset_snackbar">Restored defaults (All Issues · 2.6M max · 30 tries · 1s)</string>
+    <string name="settings_seconds_fmt">%1$ds</string>
+    <string name="settings_tries_fmt">%1$d tries</string>
+</resources>

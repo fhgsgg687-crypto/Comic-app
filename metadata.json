@@ -1,0 +1,6 @@
+{
+  "name": "IssueSpin",
+  "description": "Random comic book issue discovery app powered by the Grand Comics Database (comics.org) API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
