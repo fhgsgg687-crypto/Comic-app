@@ -62,6 +62,7 @@ fun HistoryScreen(
     onClearHistory: () -> Unit,
     onGoToSpin: () -> Unit,
     onExploreSameSeries: (ComicIssueResult, SeriesStep) -> Unit,
+    onOpenExplorer: (ComicIssueResult) -> Unit,
     onOpenWeb: (String) -> Unit,
     onCopy: (ComicIssueResult) -> Unit,
     onShare: (ComicIssueResult) -> Unit,
@@ -106,7 +107,8 @@ fun HistoryScreen(
                     isExploringSeries = uiState.isExploringSeries,
                     seriesPosition = uiState.seriesPosition,
                     seriesExplorerMessage = uiState.seriesExplorerMessage,
-                    onExploreSameSeries = onExploreSameSeries
+                    onExploreSameSeries = onExploreSameSeries,
+                    onOpenExplorer = onOpenExplorer
                 )
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -268,7 +270,8 @@ fun HistoryScreen(
                                 isExploringSeries = uiState.isExploringSeries,
                                 seriesPosition = uiState.seriesPosition,
                                 seriesExplorerMessage = uiState.seriesExplorerMessage,
-                                onExploreSameSeries = onExploreSameSeries
+                                onExploreSameSeries = onExploreSameSeries,
+                                onOpenExplorer = onOpenExplorer
                             )
                         }
                     }

@@ -61,10 +61,12 @@ import com.example.data.ComicIssueResult
 import com.example.ui.AppTab
 import com.example.ui.CharactersViewModel
 import com.example.ui.ComicViewModel
+import com.example.ui.IssueExplorerViewModel
 import com.example.ui.components.halftoneBackdrop
 import com.example.ui.screens.CharactersScreen
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.IssueExplorerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.IssueSpinTheme
 import kotlinx.coroutines.launch
@@ -123,10 +125,12 @@ private val Destinations = listOf(
 @Composable
 fun IssueSpinApp(
     viewModel: ComicViewModel = viewModel(),
-    charactersViewModel: CharactersViewModel = viewModel()
+    charactersViewModel: CharactersViewModel = viewModel(),
+    explorerViewModel: IssueExplorerViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val charactersState by charactersViewModel.uiState.collectAsStateWithLifecycle()
+    val explorerState by explorerViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -180,12 +184,19 @@ fun IssueSpinApp(
         }
     }
 
-    // Back handling for detail views and secondary tabs
-    val hasOpenDetail = (uiState.activeTab == AppTab.HISTORY && uiState.selectedHistoryIssue != null) ||
+    // Back handling for full-screen explorer, detail views, and secondary tabs
+    val hasOpenDetail = explorerState.isOpen ||
+        (uiState.activeTab == AppTab.HISTORY && uiState.selectedHistoryIssue != null) ||
         (uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null)
 
     BackHandler(enabled = hasOpenDetail || uiState.activeTab != AppTab.DISCOVER) {
         when {
+            explorerState.isOpen && explorerState.selectedCharacter != null -> {
+                explorerViewModel.selectCharacter(null)
+            }
+            explorerState.isOpen -> {
+                explorerViewModel.close()
+            }
             uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null -> {
                 charactersViewModel.selectCharacter(null)
             }
@@ -303,6 +314,7 @@ fun IssueSpinApp(
                                 onExploreSameSeries = { issue, step ->
                                     viewModel.exploreSameSeries(issue, step, fromHistory = false)
                                 },
+                                onOpenExplorer = explorerViewModel::openForComic,
                                 onOpenWeb = openWebUrl,
                                 onCopy = copyCitation,
                                 onShare = shareCitation
@@ -337,6 +349,7 @@ fun IssueSpinApp(
                                 onExploreSameSeries = { issue, step ->
                                     viewModel.exploreSameSeries(issue, step, fromHistory = true)
                                 },
+                                onOpenExplorer = explorerViewModel::openForComic,
                                 onOpenWeb = openWebUrl,
                                 onCopy = copyCitation,
                                 onShare = shareCitation
@@ -362,6 +375,23 @@ fun IssueSpinApp(
                     }
                 }
             }
+        }
+
+        if (explorerState.isOpen) {
+            IssueExplorerScreen(
+                uiState = explorerState,
+                isExpandedWidth = isExpandedWidth,
+                onClose = explorerViewModel::close,
+                onSelectTab = explorerViewModel::selectTab,
+                onSelectVolume = explorerViewModel::selectVolume,
+                onSelectIssue = explorerViewModel::selectIssue,
+                onLoadMoreIssues = explorerViewModel::loadMoreIssues,
+                onSelectCharacter = explorerViewModel::selectCharacter,
+                onRetry = explorerViewModel::retry,
+                onOpenWeb = openWebUrl,
+                onCopyCharacter = copyCharacter,
+                onShareCharacter = shareCharacter
+            )
         }
     }
 }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Share
@@ -383,7 +384,8 @@ fun ComicIssueDossierCard(
     isExploringSeries: Boolean = false,
     seriesPosition: Pair<Int, Int>? = null,
     seriesExplorerMessage: String? = null,
-    onExploreSameSeries: ((ComicIssueResult, SeriesStep) -> Unit)? = null
+    onExploreSameSeries: ((ComicIssueResult, SeriesStep) -> Unit)? = null,
+    onOpenExplorer: ((ComicIssueResult) -> Unit)? = null
 ) {
     var storiesExpanded by rememberSaveable(issue.pullId) { mutableStateOf(false) }
 
@@ -435,9 +437,16 @@ fun ComicIssueDossierCard(
             }
 
             Column(modifier = Modifier.padding(18.dp)) {
-                // Header row with classic comic corner box + series name
+                // Header row with classic comic corner box + series name (tappable for cast & all issues)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .then(
+                            if (onOpenExplorer != null) {
+                                Modifier.clickable { onOpenExplorer(issue) }
+                            } else Modifier
+                        ),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -681,9 +690,37 @@ fun ComicIssueDossierCard(
                     }
                 }
 
+                // Prominent CTA: Characters & All Issues (3-column cast grid + every issue release date)
+                if (onOpenExplorer != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { onOpenExplorer(issue) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("open_characters_issues_button"),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Groups,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.issue_action_characters_issues),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
                 // Same-Series Explorer (Prev / Shuffle / Next within this exact GCD series)
                 if (issue.seriesId > 0 && onExploreSameSeries != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     SameSeriesExplorerBar(
                         issue = issue,
                         isLoading = isExploringSeries,
@@ -693,7 +730,7 @@ fun ComicIssueDossierCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Action Row
                 Row(

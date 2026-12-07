@@ -72,6 +72,7 @@ fun DiscoverScreen(
     onRoll: () -> Unit,
     onStop: () -> Unit,
     onExploreSameSeries: (ComicIssueResult, SeriesStep) -> Unit,
+    onOpenExplorer: (ComicIssueResult) -> Unit,
     onOpenWeb: (String) -> Unit,
     onCopy: (ComicIssueResult) -> Unit,
     onShare: (ComicIssueResult) -> Unit,
@@ -123,7 +124,8 @@ fun DiscoverScreen(
                             isExploringSeries = uiState.isExploringSeries,
                             seriesPosition = uiState.seriesPosition,
                             seriesExplorerMessage = uiState.seriesExplorerMessage,
-                            onExploreSameSeries = onExploreSameSeries
+                            onExploreSameSeries = onExploreSameSeries,
+                            onOpenExplorer = onOpenExplorer
                         )
                     }
                     is SpinUiState.EmptyResult -> {

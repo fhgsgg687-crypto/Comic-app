@@ -86,6 +86,16 @@
     <string name="series_explorer_next">Next</string>
     <string name="series_explorer_position">#%1$d of %2$d</string>
     <string name="series_explorer_loading">Loading issue in series…</string>
+    <string name="issue_action_characters_issues">Characters &amp; All Issues</string>
+    <string name="explorer_tab_characters">CHARACTERS</string>
+    <string name="explorer_tab_all_issues">ALL ISSUES</string>
+    <string name="explorer_back_desc">Close series explorer</string>
+    <string name="explorer_loading_series">Matching series on Comic Vine…</string>
+    <string name="explorer_loading_cast">Loading issue characters…</string>
+    <string name="explorer_no_characters">No character appearances indexed for this issue yet. Try another issue in the All Issues tab.</string>
+    <string name="explorer_load_more_issues">Load More Issues (%1$s of %2$s)</string>
+    <string name="explorer_switch_series">Switch matching series:</string>
+    <string name="explorer_tap_issue_hint">Tap any issue to see its characters</string>
 
     <!-- History Screen -->
     <string name="history_title">Session Pulls</string>
