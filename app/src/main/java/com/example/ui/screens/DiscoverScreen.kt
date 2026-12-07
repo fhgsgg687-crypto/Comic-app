@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ComicIssueResult
 import com.example.data.RollMode
+import com.example.data.SeriesStep
 import com.example.data.SpinSettings
 import com.example.ui.MainUiState
 import com.example.ui.SpinUiState
@@ -70,6 +71,7 @@ fun DiscoverScreen(
     uiState: MainUiState,
     onRoll: () -> Unit,
     onStop: () -> Unit,
+    onExploreSameSeries: (ComicIssueResult, SeriesStep) -> Unit,
     onOpenWeb: (String) -> Unit,
     onCopy: (ComicIssueResult) -> Unit,
     onShare: (ComicIssueResult) -> Unit,
@@ -117,7 +119,11 @@ fun DiscoverScreen(
                             issue = state.issue,
                             onOpenWeb = onOpenWeb,
                             onCopy = onCopy,
-                            onShare = onShare
+                            onShare = onShare,
+                            isExploringSeries = uiState.isExploringSeries,
+                            seriesPosition = uiState.seriesPosition,
+                            seriesExplorerMessage = uiState.seriesExplorerMessage,
+                            onExploreSameSeries = onExploreSameSeries
                         )
                     }
                     is SpinUiState.EmptyResult -> {

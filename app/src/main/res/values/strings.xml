@@ -4,8 +4,34 @@
 
     <!-- Navigation -->
     <string name="nav_discover">Spin</string>
+    <string name="nav_characters">Heroes</string>
     <string name="nav_history">Pulls</string>
     <string name="nav_settings">Tuning</string>
+
+    <!-- Characters Screen -->
+    <string name="characters_title">Characters</string>
+    <string name="characters_subtitle">WORLD COMICS · MANGA · INDIAN &amp; EURO</string>
+    <string name="characters_search_hint">Search any comic character (e.g. Batman, Nagraj, Naruto, Tintin)</string>
+    <string name="characters_random_button">Random</string>
+    <string name="characters_clear_search_desc">Clear search</string>
+    <string name="characters_loading">Loading characters…</string>
+    <string name="characters_load_more">Load More Characters</string>
+    <string name="characters_empty_title">No Characters Found</string>
+    <string name="characters_empty_body">Try another spelling or switch between Comics, Manga, and World tabs.</string>
+    <string name="characters_retry">Retry</string>
+    <string name="characters_back_desc">Back to characters</string>
+    <string name="characters_powerstats_header">Powerstats</string>
+    <string name="characters_bio_header">Biography &amp; Notes</string>
+    <string name="characters_aliases_header">Also Known As</string>
+    <string name="characters_label_publisher">PUBLISHER / ORIGIN</string>
+    <string name="characters_label_first_app">FIRST APPEARANCE</string>
+    <string name="characters_label_birthplace">BIRTHPLACE</string>
+    <string name="characters_label_race">SPECIES</string>
+    <string name="characters_label_gender">GENDER</string>
+    <string name="characters_label_favorites">FAVORITES</string>
+    <string name="characters_action_open_info">Open Profile</string>
+    <string name="characters_copied_snackbar">Character details copied to clipboard</string>
+    <string name="characters_count_fmt">%1$s characters loaded</string>
 
     <!-- Discover Screen -->
     <string name="discover_hero_title">Pull Any Random Comic</string>
@@ -52,6 +78,12 @@
     <string name="issue_action_share">Share</string>
     <string name="issue_copied_snackbar">Issue citation copied to clipboard</string>
     <string name="issue_cover_desc">Comic book cover for %1$s issue %2$s</string>
+    <string name="series_explorer_title">SAME-SERIES EXPLORER</string>
+    <string name="series_explorer_prev">Prev</string>
+    <string name="series_explorer_random">Shuffle</string>
+    <string name="series_explorer_next">Next</string>
+    <string name="series_explorer_position">#%1$d of %2$d</string>
+    <string name="series_explorer_loading">Loading issue in series…</string>
 
     <!-- History Screen -->
     <string name="history_title">Session Pulls</string>

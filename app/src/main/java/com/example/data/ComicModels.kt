@@ -104,3 +104,19 @@ sealed interface RollOutcome {
     data class RateLimited(val message: String) : RollOutcome
     data class NetworkError(val message: String) : RollOutcome
 }
+
+enum class SeriesStep {
+    PREVIOUS,
+    RANDOM,
+    NEXT
+}
+
+sealed interface SameSeriesOutcome {
+    data class Success(
+        val issue: ComicIssueResult,
+        val indexInSeries: Int,
+        val totalInSeries: Int
+    ) : SameSeriesOutcome
+    data class Boundary(val message: String) : SameSeriesOutcome
+    data class Error(val message: String) : SameSeriesOutcome
+}

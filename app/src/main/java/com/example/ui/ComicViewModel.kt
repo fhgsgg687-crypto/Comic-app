@@ -7,6 +7,8 @@ import com.example.data.ComicIssueResult
 import com.example.data.ComicRepository
 import com.example.data.RollMode
 import com.example.data.RollOutcome
+import com.example.data.SameSeriesOutcome
+import com.example.data.SeriesStep
 import com.example.data.SettingsRepository
 import com.example.data.SpinProgress
 import com.example.data.SpinSettings
@@ -21,6 +23,7 @@ import java.util.Locale
 
 enum class AppTab {
     DISCOVER,
+    CHARACTERS,
     HISTORY,
     SETTINGS
 }
@@ -41,7 +44,10 @@ data class MainUiState(
     val history: List<ComicIssueResult> = emptyList(),
     val selectedHistoryIssue: ComicIssueResult? = null,
     val cooldownRemainingMs: Long = 0L,
-    val cooldownTotalMs: Long = 1000L
+    val cooldownTotalMs: Long = 1000L,
+    val isExploringSeries: Boolean = false,
+    val seriesExplorerMessage: String? = null,
+    val seriesPosition: Pair<Int, Int>? = null
 ) {
     val isScanning: Boolean
         get() = spinState is SpinUiState.Scanning
@@ -73,6 +79,7 @@ class ComicViewModel(application: Application) : AndroidViewModel(application) {
 
     private var spinJob: Job? = null
     private var cooldownJob: Job? = null
+    private var seriesExploreJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -99,9 +106,13 @@ class ComicViewModel(application: Application) : AndroidViewModel(application) {
         val isIssueLookup = activeSettings.rollMode == RollMode.ALL_ISSUES
 
         spinJob?.cancel()
+        seriesExploreJob?.cancel()
         spinJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
+                    isExploringSeries = false,
+                    seriesExplorerMessage = null,
+                    seriesPosition = null,
                     spinState = SpinUiState.Scanning(
                         SpinProgress(
                             attempt = 1,
@@ -131,11 +142,17 @@ class ComicViewModel(application: Application) : AndroidViewModel(application) {
 
             when (outcome) {
                 is RollOutcome.Success -> {
+                    val pos = comicRepository.getCachedSeriesPosition(
+                        outcome.issue.seriesId,
+                        outcome.issue.issueId
+                    )
                     _uiState.update { state ->
                         val updatedHistory = (listOf(outcome.issue) + state.history).take(100)
                         state.copy(
                             spinState = SpinUiState.Success(outcome.issue),
-                            history = updatedHistory
+                            history = updatedHistory,
+                            seriesPosition = pos,
+                            seriesExplorerMessage = null
                         )
                     }
                     startCooldown(activeSettings.cooldownSeconds)
@@ -189,8 +206,72 @@ class ComicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun exploreSameSeries(
+        currentIssue: ComicIssueResult,
+        step: SeriesStep,
+        fromHistory: Boolean = false
+    ) {
+        val state = _uiState.value
+        if (state.isExploringSeries || state.isScanning) return
+        if (currentIssue.seriesId <= 0) return
+
+        seriesExploreJob?.cancel()
+        seriesExploreJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(isExploringSeries = true, seriesExplorerMessage = null)
+            }
+            val outcome = comicRepository.loadIssueInSameSeries(
+                currentIssue = currentIssue,
+                step = step,
+                resolvePublisherNames = state.settings.resolvePublisherNames
+            )
+            when (outcome) {
+                is SameSeriesOutcome.Success -> {
+                    _uiState.update { s ->
+                        val updatedHistory = (listOf(outcome.issue) + s.history)
+                            .distinctBy { "${it.seriesId}_${it.issueId}_${it.issueNumber}" }
+                            .take(100)
+                        s.copy(
+                            isExploringSeries = false,
+                            seriesExplorerMessage = null,
+                            seriesPosition = outcome.indexInSeries to outcome.totalInSeries,
+                            history = updatedHistory,
+                            spinState = if (!fromHistory) SpinUiState.Success(outcome.issue) else s.spinState,
+                            selectedHistoryIssue = if (fromHistory) outcome.issue else s.selectedHistoryIssue
+                        )
+                    }
+                }
+                is SameSeriesOutcome.Boundary -> {
+                    _uiState.update {
+                        it.copy(
+                            isExploringSeries = false,
+                            seriesExplorerMessage = outcome.message
+                        )
+                    }
+                }
+                is SameSeriesOutcome.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isExploringSeries = false,
+                            seriesExplorerMessage = outcome.message
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun selectHistoryIssue(issue: ComicIssueResult?) {
-        _uiState.update { it.copy(selectedHistoryIssue = issue) }
+        val pos = issue?.let {
+            comicRepository.getCachedSeriesPosition(it.seriesId, it.issueId)
+        }
+        _uiState.update {
+            it.copy(
+                selectedHistoryIssue = issue,
+                seriesPosition = pos,
+                seriesExplorerMessage = null
+            )
+        }
     }
 
     fun clearHistory() {

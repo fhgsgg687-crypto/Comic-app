@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Casino
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
@@ -54,10 +56,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.ComicCharacter
 import com.example.data.ComicIssueResult
 import com.example.ui.AppTab
+import com.example.ui.CharactersViewModel
 import com.example.ui.ComicViewModel
 import com.example.ui.components.halftoneBackdrop
+import com.example.ui.screens.CharactersScreen
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.SettingsScreen
@@ -93,6 +98,13 @@ private val Destinations = listOf(
         testTag = "nav_tab_discover"
     ),
     NavDestination(
+        tab = AppTab.CHARACTERS,
+        labelRes = R.string.nav_characters,
+        selectedIcon = Icons.Filled.Groups,
+        unselectedIcon = Icons.Outlined.Groups,
+        testTag = "nav_tab_characters"
+    ),
+    NavDestination(
         tab = AppTab.HISTORY,
         labelRes = R.string.nav_history,
         selectedIcon = Icons.Filled.LibraryBooks,
@@ -110,14 +122,17 @@ private val Destinations = listOf(
 
 @Composable
 fun IssueSpinApp(
-    viewModel: ComicViewModel = viewModel()
+    viewModel: ComicViewModel = viewModel(),
+    charactersViewModel: CharactersViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val charactersState by charactersViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val copiedMessage = stringResource(R.string.issue_copied_snackbar)
+    val copiedCharacterMessage = stringResource(R.string.characters_copied_snackbar)
     val resetMessage = stringResource(R.string.settings_reset_snackbar)
 
     val openWebUrl: (String) -> Unit = { url ->
@@ -146,12 +161,40 @@ fun IssueSpinApp(
         }
     }
 
+    val copyCharacter: (ComicCharacter) -> Unit = { character ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(character.name, character.formatShareText()))
+        scope.launch {
+            snackbarHostState.showSnackbar(copiedCharacterMessage)
+        }
+    }
+
+    val shareCharacter: (ComicCharacter) -> Unit = { character ->
+        runCatching {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, character.name)
+                putExtra(Intent.EXTRA_TEXT, character.formatShareText())
+            }
+            context.startActivity(Intent.createChooser(shareIntent, character.name))
+        }
+    }
+
     // Back handling for detail views and secondary tabs
-    BackHandler(enabled = uiState.selectedHistoryIssue != null || uiState.activeTab != AppTab.DISCOVER) {
-        if (uiState.selectedHistoryIssue != null) {
-            viewModel.selectHistoryIssue(null)
-        } else {
-            viewModel.selectTab(AppTab.DISCOVER)
+    val hasOpenDetail = (uiState.activeTab == AppTab.HISTORY && uiState.selectedHistoryIssue != null) ||
+        (uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null)
+
+    BackHandler(enabled = hasOpenDetail || uiState.activeTab != AppTab.DISCOVER) {
+        when {
+            uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null -> {
+                charactersViewModel.selectCharacter(null)
+            }
+            uiState.activeTab == AppTab.HISTORY && uiState.selectedHistoryIssue != null -> {
+                viewModel.selectHistoryIssue(null)
+            }
+            else -> {
+                viewModel.selectTab(AppTab.DISCOVER)
+            }
         }
     }
 
@@ -257,9 +300,31 @@ fun IssueSpinApp(
                                 uiState = uiState,
                                 onRoll = viewModel::rollRandomComic,
                                 onStop = viewModel::stopSpin,
+                                onExploreSameSeries = { issue, step ->
+                                    viewModel.exploreSameSeries(issue, step, fromHistory = false)
+                                },
                                 onOpenWeb = openWebUrl,
                                 onCopy = copyCitation,
                                 onShare = shareCitation
+                            )
+                        }
+                        AppTab.CHARACTERS -> {
+                            CharactersScreen(
+                                uiState = charactersState,
+                                isExpandedWidth = isExpandedWidth,
+                                onEnsureLoaded = charactersViewModel::ensureLoaded,
+                                onSelectCatalog = charactersViewModel::selectCatalog,
+                                onQueryChange = charactersViewModel::updateQuery,
+                                onSearchSubmit = charactersViewModel::submitSearch,
+                                onSelectPublisher = charactersViewModel::selectPublisherFilter,
+                                onSelectWorldRegion = charactersViewModel::selectWorldRegion,
+                                onSelectCharacter = charactersViewModel::selectCharacter,
+                                onRandomCharacter = charactersViewModel::pickRandomCharacter,
+                                onLoadMore = charactersViewModel::loadMore,
+                                onRetry = charactersViewModel::retry,
+                                onOpenWeb = openWebUrl,
+                                onCopy = copyCharacter,
+                                onShare = shareCharacter
                             )
                         }
                         AppTab.HISTORY -> {
@@ -269,6 +334,9 @@ fun IssueSpinApp(
                                 onSelectIssue = viewModel::selectHistoryIssue,
                                 onClearHistory = viewModel::clearHistory,
                                 onGoToSpin = { viewModel.selectTab(AppTab.DISCOVER) },
+                                onExploreSameSeries = { issue, step ->
+                                    viewModel.exploreSameSeries(issue, step, fromHistory = true)
+                                },
                                 onOpenWeb = openWebUrl,
                                 onCopy = copyCitation,
                                 onShare = shareCitation

@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Casino
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
@@ -77,6 +80,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.ComicIssueResult
 import com.example.data.ComicStory
+import com.example.data.SeriesStep
 import com.example.data.SpinProgress
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.MonoFontFamily
@@ -375,7 +379,11 @@ fun ComicIssueDossierCard(
     onOpenWeb: (String) -> Unit,
     onCopy: (ComicIssueResult) -> Unit,
     onShare: (ComicIssueResult) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isExploringSeries: Boolean = false,
+    seriesPosition: Pair<Int, Int>? = null,
+    seriesExplorerMessage: String? = null,
+    onExploreSameSeries: ((ComicIssueResult, SeriesStep) -> Unit)? = null
 ) {
     var storiesExpanded by rememberSaveable(issue.pullId) { mutableStateOf(false) }
 
@@ -673,7 +681,19 @@ fun ComicIssueDossierCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                // Same-Series Explorer (Prev / Shuffle / Next within this exact GCD series)
+                if (issue.seriesId > 0 && onExploreSameSeries != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SameSeriesExplorerBar(
+                        issue = issue,
+                        isLoading = isExploringSeries,
+                        position = seriesPosition,
+                        statusMessage = seriesExplorerMessage,
+                        onStep = { step -> onExploreSameSeries(issue, step) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Action Row
                 Row(
@@ -739,6 +759,168 @@ fun ComicIssueDossierCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SameSeriesExplorerBar(
+    issue: ComicIssueResult,
+    isLoading: Boolean,
+    position: Pair<Int, Int>?,
+    statusMessage: String?,
+    onStep: (SeriesStep) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("same_series_explorer_bar"),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.series_explorer_title),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val badge = when {
+                    position != null -> stringResource(
+                        R.string.series_explorer_position,
+                        position.first,
+                        position.second
+                    )
+                    issue.activeIssueCount > 0 -> "${formatNumber(issue.activeIssueCount)} issues"
+                    else -> "Series #${formatNumber(issue.seriesId)}"
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = badge,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+
+            if (isLoading) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { onStep(SeriesStep.PREVIOUS) },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("series_prev_button"),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.series_explorer_prev),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                        maxLines = 1
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { onStep(SeriesStep.RANDOM) },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("series_random_button"),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Shuffle,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.series_explorer_random),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                        maxLines = 1
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { onStep(SeriesStep.NEXT) },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("series_next_button"),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.series_explorer_next),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            if (isLoading) {
+                Text(
+                    text = stringResource(R.string.series_explorer_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (!statusMessage.isNullOrBlank()) {
+                Text(
+                    text = statusMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }

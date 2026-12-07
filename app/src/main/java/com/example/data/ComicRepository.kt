@@ -17,10 +17,183 @@ class ComicRepository(
     private val apiService: GcdApiService = GcdApiFactory.createService()
 ) {
     private val publisherCache = ConcurrentHashMap<String, String>()
+    private val seriesIssueIdsCache = ConcurrentHashMap<Int, List<Int>>()
     private val pullIdGenerator = AtomicLong(System.currentTimeMillis())
 
     // Remembers if comics.org/api/ requires auth so subsequent attempts go straight to public pages
     private val usePublicPagesOnly = AtomicBoolean(false)
+
+    fun getCachedSeriesPosition(seriesId: Int, issueId: String?): Pair<Int, Int>? {
+        if (seriesId <= 0) return null
+        val targetId = issueId?.toIntOrNull() ?: return null
+        val list = seriesIssueIdsCache[seriesId] ?: return null
+        val idx = list.indexOf(targetId)
+        if (idx < 0) return null
+        return (idx + 1) to list.size
+    }
+
+    suspend fun loadIssueInSameSeries(
+        currentIssue: ComicIssueResult,
+        step: SeriesStep,
+        resolvePublisherNames: Boolean
+    ): SameSeriesOutcome = withContext(Dispatchers.IO) {
+        val seriesId = currentIssue.seriesId
+        if (seriesId <= 0) {
+            return@withContext SameSeriesOutcome.Error("Series ID unavailable for this issue.")
+        }
+
+        val issueIds = getOrFetchSeriesIssueIds(seriesId)
+            ?: return@withContext SameSeriesOutcome.Error("Could not load issue list for this series.")
+
+        if (issueIds.isEmpty()) {
+            return@withContext SameSeriesOutcome.Error("No active issues found in this series.")
+        }
+
+        val currentId = currentIssue.issueId?.toIntOrNull()
+        val currentIdx = if (currentId != null) issueIds.indexOf(currentId) else -1
+
+        val nextIdx = when (step) {
+            SeriesStep.PREVIOUS -> {
+                if (issueIds.size <= 1) {
+                    return@withContext SameSeriesOutcome.Boundary("Only 1 issue listed in this series.")
+                }
+                if (currentIdx == 0) {
+                    return@withContext SameSeriesOutcome.Boundary("You're at the first issue in this series.")
+                }
+                if (currentIdx > 0) currentIdx - 1 else 0
+            }
+            SeriesStep.NEXT -> {
+                if (issueIds.size <= 1) {
+                    return@withContext SameSeriesOutcome.Boundary("Only 1 issue listed in this series.")
+                }
+                if (currentIdx == issueIds.lastIndex) {
+                    return@withContext SameSeriesOutcome.Boundary("You're at the latest issue in this series.")
+                }
+                if (currentIdx >= 0) currentIdx + 1 else issueIds.lastIndex
+            }
+            SeriesStep.RANDOM -> {
+                if (issueIds.size <= 1) {
+                    return@withContext SameSeriesOutcome.Boundary("Only 1 issue listed in this series.")
+                }
+                val candidates = issueIds.indices.filter { it != currentIdx }
+                candidates.random()
+            }
+        }
+
+        val targetIssueId = issueIds[nextIdx]
+        val fetched = fetchSingleIssueById(
+            issueId = targetIssueId,
+            fallbackSeriesId = seriesId,
+            activeIssueCount = issueIds.size,
+            resolvePublisherNames = resolvePublisherNames
+        ) ?: return@withContext SameSeriesOutcome.Error("Could not load issue #$targetIssueId from comics.org.")
+
+        SameSeriesOutcome.Success(
+            issue = fetched,
+            indexInSeries = nextIdx + 1,
+            totalInSeries = issueIds.size
+        )
+    }
+
+    private suspend fun getOrFetchSeriesIssueIds(seriesId: Int): List<Int>? {
+        seriesIssueIdsCache[seriesId]?.let { if (it.isNotEmpty()) return it }
+
+        if (!usePublicPagesOnly.get()) {
+            when (val res = fetchJsonObject("${GcdApiFactory.BASE_URL}series/$seriesId/")) {
+                is FetchJsonResult.Ok -> {
+                    val ids = extractIssueIdsFromJsonArray(res.json.optJSONArray("active_issues"))
+                    if (ids.isNotEmpty()) {
+                        seriesIssueIdsCache[seriesId] = ids
+                        return ids
+                    }
+                }
+                is FetchJsonResult.AuthRequired -> usePublicPagesOnly.set(true)
+                else -> {}
+            }
+        }
+
+        return when (val html = fetchHtml("${GcdApiFactory.SITE_BASE_URL}/series/$seriesId/")) {
+            is FetchHtmlResult.Ok -> {
+                val ids = GcdHtmlParser.extractIssueIdsFromSeriesPage(html.html)
+                if (ids.isNotEmpty()) {
+                    seriesIssueIdsCache[seriesId] = ids
+                }
+                ids
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun fetchSingleIssueById(
+        issueId: Int,
+        fallbackSeriesId: Int,
+        activeIssueCount: Int,
+        resolvePublisherNames: Boolean
+    ): ComicIssueResult? {
+        if (!usePublicPagesOnly.get()) {
+            val apiUrl = "${GcdApiFactory.BASE_URL}issue/$issueId/"
+            when (val apiRes = fetchJsonObject(apiUrl)) {
+                is FetchJsonResult.Ok -> {
+                    val issueJson = apiRes.json
+                    val seriesId = extractSeriesId(issueJson).takeIf { it > 0 } ?: fallbackSeriesId
+                    val seriesJson = if (seriesId > 0) {
+                        (fetchJsonObject("${GcdApiFactory.BASE_URL}series/$seriesId/") as? FetchJsonResult.Ok)?.json
+                    } else null
+                    val rawPub = seriesJson?.let(::extractPublisherRaw) ?: extractPublisherRaw(issueJson)
+                    val publisherName = if (resolvePublisherNames) {
+                        resolvePublisherDisplay(rawPub)
+                    } else {
+                        rawPub.ifBlank { "?" }
+                    }
+                    return mapJsonToComicIssue(
+                        seriesId = seriesId,
+                        seriesJson = seriesJson,
+                        issueJson = issueJson,
+                        issueUrl = apiUrl,
+                        activeIssueCount = activeIssueCount,
+                        publisherName = publisherName,
+                        attemptsUsed = 1
+                    )
+                }
+                is FetchJsonResult.AuthRequired -> usePublicPagesOnly.set(true)
+                else -> {}
+            }
+        }
+
+        return when (val htmlRes = fetchHtml("${GcdApiFactory.SITE_BASE_URL}/issue/$issueId/")) {
+            is FetchHtmlResult.Ok -> GcdHtmlParser.parseIssuePage(
+                html = htmlRes.html,
+                issueId = issueId,
+                fallbackSeriesId = fallbackSeriesId,
+                activeIssueCount = activeIssueCount,
+                attemptsUsed = 1,
+                pullId = pullIdGenerator.incrementAndGet()
+            )
+            else -> null
+        }
+    }
+
+    private fun extractIssueIdsFromJsonArray(array: JSONArray?): List<Int> {
+        if (array == null || array.length() == 0) return emptyList()
+        val ids = ArrayList<Int>(array.length())
+        for (i in 0 until array.length()) {
+            val item = array.opt(i) ?: continue
+            val parsedId = when (item) {
+                is Number -> item.toInt()
+                is JSONObject -> firstNullable(item, listOf("id"))?.toIntOrNull()
+                    ?: firstNullable(item, listOf("api_url", "url"))?.let { u ->
+                        Regex("""/issue/(\d+)""").find(u)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    }
+                else -> {
+                    val text = item.toString().trim()
+                    text.toIntOrNull()
+                        ?: Regex("""/issue/(\d+)""").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                }
+            }
+            if (parsedId != null && parsedId > 0) ids.add(parsedId)
+        }
+        return ids.distinct()
+    }
 
     suspend fun rollRandomIssue(
         settings: SpinSettings,
@@ -179,6 +352,10 @@ class ComicRepository(
                             skipped++
                             continue
                         }
+                        val cachedIds = extractIssueIdsFromJsonArray(activeIssues)
+                        if (cachedIds.isNotEmpty()) {
+                            seriesIssueIdsCache[seriesId] = cachedIds
+                        }
                         val pickedIndex = Random.nextInt(activeIssues.length())
                         val issueUrl = resolveIssueUrl(activeIssues.opt(pickedIndex))
                         if (issueUrl == null || !GcdApiFactory.isSafeGcdUrl(issueUrl)) {
@@ -256,6 +433,7 @@ class ComicRepository(
                         skipped++
                         continue
                     }
+                    seriesIssueIdsCache[seriesId] = issueIds
                     val pickedIssueId = issueIds.random()
 
                     onProgress(

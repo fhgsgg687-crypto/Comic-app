@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ComicIssueResult
+import com.example.data.SeriesStep
 import com.example.ui.MainUiState
 import com.example.ui.components.ComicIssueDossierCard
 import com.example.ui.components.MastheadHeader
@@ -60,6 +61,7 @@ fun HistoryScreen(
     onSelectIssue: (ComicIssueResult?) -> Unit,
     onClearHistory: () -> Unit,
     onGoToSpin: () -> Unit,
+    onExploreSameSeries: (ComicIssueResult, SeriesStep) -> Unit,
     onOpenWeb: (String) -> Unit,
     onCopy: (ComicIssueResult) -> Unit,
     onShare: (ComicIssueResult) -> Unit,
@@ -100,7 +102,11 @@ fun HistoryScreen(
                     issue = selected,
                     onOpenWeb = onOpenWeb,
                     onCopy = onCopy,
-                    onShare = onShare
+                    onShare = onShare,
+                    isExploringSeries = uiState.isExploringSeries,
+                    seriesPosition = uiState.seriesPosition,
+                    seriesExplorerMessage = uiState.seriesExplorerMessage,
+                    onExploreSameSeries = onExploreSameSeries
                 )
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -258,7 +264,11 @@ fun HistoryScreen(
                                 issue = active,
                                 onOpenWeb = onOpenWeb,
                                 onCopy = onCopy,
-                                onShare = onShare
+                                onShare = onShare,
+                                isExploringSeries = uiState.isExploringSeries,
+                                seriesPosition = uiState.seriesPosition,
+                                seriesExplorerMessage = uiState.seriesExplorerMessage,
+                                onExploreSameSeries = onExploreSameSeries
                             )
                         }
                     }
