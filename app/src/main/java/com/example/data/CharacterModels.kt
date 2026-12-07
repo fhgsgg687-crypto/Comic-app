@@ -1,6 +1,7 @@
 package com.example.data
 
 enum class CharacterCatalog(val label: String) {
+    COMIC_VINE("Comic Vine"),
     COMICS("Comics"),
     MANGA("Manga"),
     WORLD("World")
@@ -31,6 +32,7 @@ data class ComicCharacter(
     val aliases: List<String>,
     val bio: String?,
     val favoritesCount: Int?,
+    val issueAppearancesCount: Int? = null,
     val powerStats: CharacterPowerStats?,
     val sourceUrl: String?
 ) {
@@ -41,6 +43,9 @@ data class ComicCharacter(
         firstAppearance?.takeIf { it.isNotBlank() && it != "-" }?.let {
             appendLine("First Appearance: $it")
         }
+        issueAppearancesCount?.takeIf { it > 0 }?.let {
+            appendLine("Issue Appearances: $it")
+        }
         sourceUrl?.let { append("More: $it") }
     }.trim()
 }
@@ -48,5 +53,6 @@ data class ComicCharacter(
 data class CharacterPageResult(
     val items: List<ComicCharacter>,
     val hasMore: Boolean,
+    val totalResults: Int? = null,
     val errorMessage: String? = null
 )

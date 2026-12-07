@@ -29,9 +29,11 @@
     <string name="characters_label_race">SPECIES</string>
     <string name="characters_label_gender">GENDER</string>
     <string name="characters_label_favorites">FAVORITES</string>
+    <string name="characters_label_appearances">APPEARANCES</string>
     <string name="characters_action_open_info">Open Profile</string>
     <string name="characters_copied_snackbar">Character details copied to clipboard</string>
     <string name="characters_count_fmt">%1$s characters loaded</string>
+    <string name="characters_count_total_fmt">Showing %1$s of %2$s characters</string>
 
     <!-- Discover Screen -->
     <string name="discover_hero_title">Pull Any Random Comic</string>

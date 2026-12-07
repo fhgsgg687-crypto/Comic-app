@@ -263,9 +263,11 @@ fun CharactersScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Primary universe tabs (Comics / Manga / World)
+            // Primary universe tabs (Comic Vine / Comics / Manga / World)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 CharacterCatalog.entries.forEach { cat ->
@@ -274,15 +276,12 @@ fun CharactersScreen(
                         selected = isSelected,
                         onClick = { onSelectCatalog(cat) },
                         modifier = Modifier
-                            .weight(1f)
                             .height(40.dp)
                             .testTag("catalog_chip_${cat.name.lowercase()}"),
                         label = {
                             Text(
                                 text = cat.label,
                                 maxLines = 1,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
                             )
                         },
@@ -503,11 +502,21 @@ private fun CharacterGrid(
         contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                text = stringResource(
+            val total = uiState.totalResults
+            val countText = if (total != null && total > uiState.visibleItems.size) {
+                stringResource(
+                    R.string.characters_count_total_fmt,
+                    formatNumber(uiState.visibleItems.size),
+                    formatNumber(total)
+                )
+            } else {
+                stringResource(
                     R.string.characters_count_fmt,
                     formatNumber(uiState.visibleItems.size)
-                ),
+                )
+            }
+            Text(
+                text = countText,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -804,6 +813,12 @@ fun CharacterDossierCard(
                     add(stringResource(R.string.characters_label_publisher) to character.publisher)
                     character.firstAppearance?.let {
                         add(stringResource(R.string.characters_label_first_app) to it)
+                    }
+                    character.issueAppearancesCount?.let { count ->
+                        add(
+                            stringResource(R.string.characters_label_appearances) to
+                                "${formatNumber(count)} issues"
+                        )
                     }
                     character.placeOfBirth?.let {
                         add(stringResource(R.string.characters_label_birthplace) to it)

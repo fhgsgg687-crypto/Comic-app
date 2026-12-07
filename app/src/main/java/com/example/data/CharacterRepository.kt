@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 /**
  * Fetches worldwide comic, superhero, manga, Indian, European, and indie characters
@@ -28,6 +30,204 @@ class CharacterRepository {
 
     @Volatile
     private var cachedComicsRoster: List<ComicCharacter>? = null
+
+    @Volatile
+    private var cachedComicVineTotal: Int = 150_000
+
+    fun hasComicVineKey(): Boolean {
+        val key = BuildConfig.COMIC_VINE_API_KEY.trim()
+        return key.isNotEmpty() && !key.equals("YOUR_COMIC_VINE_API_KEY", ignoreCase = true)
+    }
+
+    suspend fun loadComicVineCharacters(
+        query: String,
+        offset: Int = 0
+    ): CharacterPageResult = withContext(Dispatchers.IO) {
+        if (!hasComicVineKey()) {
+            return@withContext CharacterPageResult(
+                items = emptyList(),
+                hasMore = false,
+                errorMessage = "Add COMIC_VINE_API_KEY in the AI Studio Secrets panel (or GitHub Repo Secrets for CI APK) to unlock 160,000+ Comic Vine characters. Meanwhile, Comics, Manga, and World tabs work without any key."
+            )
+        }
+
+        val apiKey = BuildConfig.COMIC_VINE_API_KEY.trim()
+        val trimmed = query.trim()
+        val pageSize = 24
+        val fieldList = "id,name,real_name,aliases,deck,gender,birth,image,publisher,first_appeared_in_issue,count_of_issue_appearances,site_detail_url"
+
+        val urlBuilder = "https://comicvine.gamespot.com/api/characters/".toHttpUrl().newBuilder()
+            .addQueryParameter("api_key", apiKey)
+            .addQueryParameter("format", "json")
+            .addQueryParameter("limit", pageSize.toString())
+            .addQueryParameter("offset", offset.coerceAtLeast(0).toString())
+            .addQueryParameter("field_list", fieldList)
+            .addQueryParameter("sort", "count_of_issue_appearances:desc")
+
+        if (trimmed.isNotEmpty()) {
+            urlBuilder.addQueryParameter("filter", "name:$trimmed")
+        }
+
+        when (val res = httpGet(urlBuilder.build().toString())) {
+            is HttpGetResult.Ok -> {
+                runCatching {
+                    val root = JSONObject(res.body)
+                    val statusCode = root.optInt("status_code", 0)
+                    if (statusCode != 1) {
+                        val apiErr = root.optString("error", "Comic Vine API error ($statusCode).")
+                        return@runCatching CharacterPageResult(
+                            items = emptyList(),
+                            hasMore = false,
+                            errorMessage = when (statusCode) {
+                                100 -> "Invalid Comic Vine API key. Check COMIC_VINE_API_KEY in Secrets."
+                                107 -> "Comic Vine rate limit reached. Wait a moment and try again."
+                                else -> "Comic Vine: $apiErr"
+                            }
+                        )
+                    }
+                    val total = root.optInt("number_of_total_results", 0)
+                    if (trimmed.isEmpty() && total > 0) {
+                        cachedComicVineTotal = total
+                    }
+                    val results = root.optJSONArray("results") ?: JSONArray()
+                    val items = parseComicVineArray(results)
+                    val hasMore = (offset + items.size) < total && items.isNotEmpty()
+                    CharacterPageResult(
+                        items = items,
+                        hasMore = hasMore,
+                        totalResults = total.takeIf { it > 0 }
+                    )
+                }.getOrElse { e ->
+                    CharacterPageResult(
+                        items = emptyList(),
+                        hasMore = false,
+                        errorMessage = e.message ?: "Error parsing Comic Vine response."
+                    )
+                }
+            }
+            is HttpGetResult.Error -> {
+                CharacterPageResult(items = emptyList(), hasMore = false, errorMessage = res.message)
+            }
+        }
+    }
+
+    suspend fun loadRandomComicVineCharacter(): ComicCharacter? = withContext(Dispatchers.IO) {
+        if (!hasComicVineKey()) return@withContext null
+        val maxOffset = cachedComicVineTotal.coerceAtLeast(1000)
+        val randomOffset = Random.nextInt(0, maxOffset)
+        val apiKey = BuildConfig.COMIC_VINE_API_KEY.trim()
+        val fieldList = "id,name,real_name,aliases,deck,gender,birth,image,publisher,first_appeared_in_issue,count_of_issue_appearances,site_detail_url"
+
+        val url = "https://comicvine.gamespot.com/api/characters/".toHttpUrl().newBuilder()
+            .addQueryParameter("api_key", apiKey)
+            .addQueryParameter("format", "json")
+            .addQueryParameter("limit", "1")
+            .addQueryParameter("offset", randomOffset.toString())
+            .addQueryParameter("field_list", fieldList)
+            .build()
+            .toString()
+
+        when (val res = httpGet(url)) {
+            is HttpGetResult.Ok -> {
+                runCatching {
+                    val root = JSONObject(res.body)
+                    if (root.optInt("status_code", 0) != 1) return@runCatching null
+                    val total = root.optInt("number_of_total_results", 0)
+                    if (total > 0) cachedComicVineTotal = total
+                    val arr = root.optJSONArray("results") ?: return@runCatching null
+                    if (arr.length() == 0) return@runCatching null
+                    parseComicVineCharacter(arr.getJSONObject(0))
+                }.getOrNull()
+            }
+            is HttpGetResult.Error -> null
+        }
+    }
+
+    private fun parseComicVineArray(array: JSONArray): List<ComicCharacter> {
+        val result = ArrayList<ComicCharacter>(array.length())
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            parseComicVineCharacter(obj)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    private fun parseComicVineCharacter(obj: JSONObject): ComicCharacter? {
+        val id = obj.optInt("id", 0)
+        val name = obj.optString("name").trim()
+        if (name.isBlank()) return null
+
+        val realName = obj.optString("real_name").cleanDash()
+        val deck = obj.optString("deck").cleanDash()
+        val publisher = obj.optJSONObject("publisher")
+            ?.optString("name")
+            ?.cleanDash()
+            ?: "Comics"
+
+        val imageObj = obj.optJSONObject("image")
+        val rawImage = imageObj?.optString("medium_url")?.cleanDash()
+            ?: imageObj?.optString("small_url")?.cleanDash()
+            ?: imageObj?.optString("super_url")?.cleanDash()
+            ?: imageObj?.optString("thumb_url")?.cleanDash()
+        val imageUrl = rawImage?.takeIf {
+            it.startsWith("https://", ignoreCase = true) &&
+                !it.contains("question_mark", ignoreCase = true) &&
+                !it.contains("blank.", ignoreCase = true)
+        }
+
+        val firstIssueObj = obj.optJSONObject("first_appeared_in_issue")
+        val firstAppearance = firstIssueObj?.let { fi ->
+            val issueName = fi.optString("name").cleanDash()
+            val issueNum = fi.optString("issue_number").cleanDash()
+            when {
+                issueName != null && issueNum != null -> "$issueName (#$issueNum)"
+                issueName != null -> issueName
+                issueNum != null -> "Issue #$issueNum"
+                else -> null
+            }
+        }
+
+        val genderCode = obj.optInt("gender", 0)
+        val gender = when (genderCode) {
+            1 -> "Male"
+            2 -> "Female"
+            3 -> "Other"
+            else -> null
+        }
+
+        val aliasesRaw = obj.optString("aliases").cleanDash()
+        val aliases = aliasesRaw
+            ?.split('\n', '\r')
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() && it != "-" }
+            ?.distinct()
+            ?: emptyList()
+
+        val appearances = obj.optInt("count_of_issue_appearances", 0).takeIf { it > 0 }
+        val siteUrl = obj.optString("site_detail_url").cleanDash()
+            ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+
+        return ComicCharacter(
+            id = "cv_$id",
+            catalog = CharacterCatalog.COMIC_VINE,
+            name = name,
+            subtitle = realName?.takeUnless { it.equals(name, ignoreCase = true) },
+            imageUrl = imageUrl,
+            publisher = publisher,
+            alignment = null,
+            firstAppearance = firstAppearance,
+            placeOfBirth = null,
+            race = null,
+            gender = gender,
+            occupation = null,
+            aliases = aliases,
+            bio = deck,
+            favoritesCount = null,
+            issueAppearancesCount = appearances,
+            powerStats = null,
+            sourceUrl = siteUrl
+        )
+    }
 
     suspend fun loadComicsRoster(): CharacterPageResult = withContext(Dispatchers.IO) {
         cachedComicsRoster?.let { cached ->

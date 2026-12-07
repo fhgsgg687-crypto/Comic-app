@@ -31,16 +31,19 @@ enum class WorldRegionPreset(val label: String, val query: String) {
 
 data class CharactersUiState(
     val catalog: CharacterCatalog = CharacterCatalog.COMICS,
+    val hasComicVineKey: Boolean = false,
     val query: String = "",
     val publisherFilter: PublisherFilter = PublisherFilter.ALL,
     val worldRegion: WorldRegionPreset = WorldRegionPreset.GLOBAL,
     val allComicsRoster: List<ComicCharacter> = emptyList(),
     val visibleItems: List<ComicCharacter> = emptyList(),
+    val totalResults: Int? = null,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isPickingRandom: Boolean = false,
     val hasMore: Boolean = false,
     val currentPage: Int = 1,
+    val comicVineOffset: Int = 0,
     val worldOffset: Int = 0,
     val errorMessage: String? = null,
     val selectedCharacter: ComicCharacter? = null
@@ -50,7 +53,12 @@ class CharactersViewModel : ViewModel() {
 
     private val repository = CharacterRepository()
 
-    private val _uiState = MutableStateFlow(CharactersUiState())
+    private val _uiState = MutableStateFlow(
+        CharactersUiState(
+            catalog = if (repository.hasComicVineKey()) CharacterCatalog.COMIC_VINE else CharacterCatalog.COMICS,
+            hasComicVineKey = repository.hasComicVineKey()
+        )
+    )
     val uiState: StateFlow<CharactersUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
@@ -71,7 +79,9 @@ class CharactersViewModel : ViewModel() {
                 catalog = catalog,
                 selectedCharacter = null,
                 errorMessage = null,
+                totalResults = null,
                 currentPage = 1,
+                comicVineOffset = 0,
                 worldOffset = 0,
                 hasMore = false
             )
@@ -132,6 +142,24 @@ class CharactersViewModel : ViewModel() {
         if (state.isPickingRandom) return
 
         when (state.catalog) {
+            CharacterCatalog.COMIC_VINE -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isPickingRandom = true, errorMessage = null) }
+                    val randomChar = repository.loadRandomComicVineCharacter()
+                        ?: _uiState.value.visibleItems.randomOrNull()
+                    _uiState.update {
+                        it.copy(
+                            isPickingRandom = false,
+                            selectedCharacter = randomChar,
+                            errorMessage = if (randomChar == null && !repository.hasComicVineKey()) {
+                                "Add COMIC_VINE_API_KEY in AI Studio Secrets (or GitHub Repo Secrets) to roll from 160,000+ Comic Vine characters."
+                            } else if (randomChar == null) {
+                                "Could not fetch a random Comic Vine character. Please try again."
+                            } else null
+                        )
+                    }
+                }
+            }
             CharacterCatalog.COMICS -> {
                 val pool = state.visibleItems.ifEmpty { state.allComicsRoster }
                 if (pool.isNotEmpty()) {
@@ -202,6 +230,29 @@ class CharactersViewModel : ViewModel() {
             }
 
             when (snapshot.catalog) {
+                CharacterCatalog.COMIC_VINE -> {
+                    val nextOffset = if (reset) 0 else snapshot.comicVineOffset + 24
+                    val result = repository.loadComicVineCharacters(
+                        query = snapshot.query,
+                        offset = nextOffset
+                    )
+                    _uiState.update { current ->
+                        val merged = if (reset) {
+                            result.items
+                        } else {
+                            (current.visibleItems + result.items).distinctBy { it.id }
+                        }
+                        current.copy(
+                            isLoading = false,
+                            isLoadingMore = false,
+                            visibleItems = merged,
+                            totalResults = result.totalResults ?: current.totalResults,
+                            comicVineOffset = nextOffset,
+                            hasMore = result.hasMore,
+                            errorMessage = if (merged.isEmpty()) result.errorMessage else null
+                        )
+                    }
+                }
                 CharacterCatalog.COMICS -> {
                     val result = repository.loadComicsRoster()
                     if (result.errorMessage != null && result.items.isEmpty()) {
