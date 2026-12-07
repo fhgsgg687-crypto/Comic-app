@@ -35,12 +35,15 @@ jobs:
 
       - name: Prepare CI environment files
         env:
-          COMIC_VINE_API_KEY: ${{ secrets.COMIC_VINE_API_KEY }}
+          COMIC_VINE_API_KEY: ${{ secrets.COMIC_VINE_API_KEY || vars.COMIC_VINE_API_KEY }}
         run: |
-          if [ -n "$COMIC_VINE_API_KEY" ]; then
-            printf 'COMIC_VINE_API_KEY=%s\n' "$COMIC_VINE_API_KEY" > .env
+          CLEAN_KEY="$(printf '%s' "$COMIC_VINE_API_KEY" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [ -n "$CLEAN_KEY" ]; then
+            printf 'COMIC_VINE_API_KEY=%s\n' "$CLEAN_KEY" > .env
+            echo "COMIC_VINE_API_KEY configured: YES"
           else
             touch .env
+            echo "COMIC_VINE_API_KEY configured: NO (using .env.example placeholder)"
           fi
           if [ ! -f debug.keystore ]; then
             keytool -genkey -v \
