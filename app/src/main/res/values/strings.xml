@@ -4,9 +4,27 @@
 
     <!-- Navigation -->
     <string name="nav_discover">Spin</string>
+    <string name="nav_releases">Upcoming</string>
     <string name="nav_characters">Heroes</string>
     <string name="nav_history">Pulls</string>
     <string name="nav_settings">Tuning</string>
+
+    <!-- Upcoming Releases Screen (AIPT) -->
+    <string name="upcoming_title">Upcoming</string>
+    <string name="upcoming_subtitle">AIPT SOLICITATIONS · NEXT 6 MONTHS · WORLD PUBLISHERS</string>
+    <string name="upcoming_search_hint">Search upcoming titles, writers, publishers…</string>
+    <string name="upcoming_refresh_button">Refresh</string>
+    <string name="upcoming_tab_comics">ALL COMICS</string>
+    <string name="upcoming_tab_catalogs">BY PUBLISHER</string>
+    <string name="upcoming_all_6_months">Next 6 Mo</string>
+    <string name="upcoming_loading">Loading upcoming 6-month releases from aiptcomics.com…</string>
+    <string name="upcoming_load_more">Load Older Solicitations</string>
+    <string name="upcoming_empty_title">No Releases Match Filter</string>
+    <string name="upcoming_empty_body">Try selecting Next 6 Mo, switching to All publishers, or tapping Refresh.</string>
+    <string name="upcoming_back_desc">Back to upcoming releases</string>
+    <string name="upcoming_open_aipt">Read on AIPT</string>
+    <string name="upcoming_synopsis_header">SOLICITATION SYNOPSIS</string>
+    <string name="upcoming_copied_snackbar">Upcoming release details copied</string>
 
     <!-- Characters Screen -->
     <string name="characters_title">Characters</string>

@@ -23,6 +23,7 @@ import java.util.Locale
 
 enum class AppTab {
     DISCOVER,
+    RELEASES,
     CHARACTERS,
     HISTORY,
     SETTINGS

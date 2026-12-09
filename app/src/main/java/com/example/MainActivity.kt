@@ -24,10 +24,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -58,16 +60,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ComicCharacter
 import com.example.data.ComicIssueResult
+import com.example.data.UpcomingComicRelease
 import com.example.ui.AppTab
 import com.example.ui.CharactersViewModel
 import com.example.ui.ComicViewModel
 import com.example.ui.IssueExplorerViewModel
+import com.example.ui.UpcomingReleasesViewModel
 import com.example.ui.components.halftoneBackdrop
 import com.example.ui.screens.CharactersScreen
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.IssueExplorerScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.UpcomingReleasesScreen
 import com.example.ui.theme.IssueSpinTheme
 import kotlinx.coroutines.launch
 
@@ -100,6 +105,13 @@ private val Destinations = listOf(
         testTag = "nav_tab_discover"
     ),
     NavDestination(
+        tab = AppTab.RELEASES,
+        labelRes = R.string.nav_releases,
+        selectedIcon = Icons.Filled.NewReleases,
+        unselectedIcon = Icons.Outlined.NewReleases,
+        testTag = "nav_tab_releases"
+    ),
+    NavDestination(
         tab = AppTab.CHARACTERS,
         labelRes = R.string.nav_characters,
         selectedIcon = Icons.Filled.Groups,
@@ -125,10 +137,12 @@ private val Destinations = listOf(
 @Composable
 fun IssueSpinApp(
     viewModel: ComicViewModel = viewModel(),
+    releasesViewModel: UpcomingReleasesViewModel = viewModel(),
     charactersViewModel: CharactersViewModel = viewModel(),
     explorerViewModel: IssueExplorerViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val releasesState by releasesViewModel.uiState.collectAsStateWithLifecycle()
     val charactersState by charactersViewModel.uiState.collectAsStateWithLifecycle()
     val explorerState by explorerViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -137,6 +151,7 @@ fun IssueSpinApp(
 
     val copiedMessage = stringResource(R.string.issue_copied_snackbar)
     val copiedCharacterMessage = stringResource(R.string.characters_copied_snackbar)
+    val copiedUpcomingMessage = stringResource(R.string.upcoming_copied_snackbar)
     val resetMessage = stringResource(R.string.settings_reset_snackbar)
 
     val openWebUrl: (String) -> Unit = { url ->
@@ -184,8 +199,28 @@ fun IssueSpinApp(
         }
     }
 
+    val copyUpcomingComic: (UpcomingComicRelease) -> Unit = { comic ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(comic.title, comic.formatShareText()))
+        scope.launch {
+            snackbarHostState.showSnackbar(copiedUpcomingMessage)
+        }
+    }
+
+    val shareUpcomingComic: (UpcomingComicRelease) -> Unit = { comic ->
+        runCatching {
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, comic.title)
+                putExtra(Intent.EXTRA_TEXT, comic.formatShareText())
+            }
+            context.startActivity(Intent.createChooser(shareIntent, comic.title))
+        }
+    }
+
     // Back handling for full-screen explorer, detail views, and secondary tabs
     val hasOpenDetail = explorerState.isOpen ||
+        (uiState.activeTab == AppTab.RELEASES && (releasesState.selectedComic != null || releasesState.selectedArticle != null)) ||
         (uiState.activeTab == AppTab.HISTORY && uiState.selectedHistoryIssue != null) ||
         (uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null)
 
@@ -196,6 +231,12 @@ fun IssueSpinApp(
             }
             explorerState.isOpen -> {
                 explorerViewModel.close()
+            }
+            uiState.activeTab == AppTab.RELEASES && releasesState.selectedComic != null -> {
+                releasesViewModel.selectComic(null)
+            }
+            uiState.activeTab == AppTab.RELEASES && releasesState.selectedArticle != null -> {
+                releasesViewModel.openArticle(null)
             }
             uiState.activeTab == AppTab.CHARACTERS && charactersState.selectedCharacter != null -> {
                 charactersViewModel.selectCharacter(null)
@@ -244,7 +285,8 @@ fun IssueSpinApp(
                                 label = {
                                     Text(
                                         text = stringResource(dest.labelRes),
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
@@ -318,6 +360,25 @@ fun IssueSpinApp(
                                 onOpenWeb = openWebUrl,
                                 onCopy = copyCitation,
                                 onShare = shareCitation
+                            )
+                        }
+                        AppTab.RELEASES -> {
+                            UpcomingReleasesScreen(
+                                uiState = releasesState,
+                                isExpandedWidth = isExpandedWidth,
+                                onEnsureLoaded = releasesViewModel::ensureLoaded,
+                                onRefresh = releasesViewModel::refresh,
+                                onLoadMore = releasesViewModel::loadMore,
+                                onViewModeChange = releasesViewModel::setViewMode,
+                                onSelectMonth = releasesViewModel::selectMonth,
+                                onSelectPublisher = releasesViewModel::selectPublisher,
+                                onQueryChange = releasesViewModel::updateQuery,
+                                onSelectComic = releasesViewModel::selectComic,
+                                onOpenArticle = releasesViewModel::openArticle,
+                                onOpenExplorer = explorerViewModel::openForComic,
+                                onOpenWeb = openWebUrl,
+                                onCopyComic = copyUpcomingComic,
+                                onShareComic = shareUpcomingComic
                             )
                         }
                         AppTab.CHARACTERS -> {
